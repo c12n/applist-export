@@ -9,31 +9,32 @@ enum SortOrder: String, CaseIterable, Identifiable {
 }
 
 struct ContentView: View {
-    @State private var apps: [InstalledApp] = []
+    @State private var result = EnumerationResult()
     @State private var loaded = false
     @State private var searchText = ""
     @State private var sortOrder: SortOrder = .nameAZ
     @State private var shareItem: ShareItem?
     @State private var copied = false
     @State private var exportError: String?
+    @State private var showingDiagnostics = false
 
-    private var visibleApps: [InstalledApp] {
-        let filtered: [InstalledApp]
+    private func filtered(_ apps: [InstalledApp]) -> [InstalledApp] {
+        let matches: [InstalledApp]
         if searchText.isEmpty {
-            filtered = apps
+            matches = apps
         } else {
-            filtered = apps.filter {
+            matches = apps.filter {
                 $0.name.localizedCaseInsensitiveContains(searchText)
                     || $0.bundleID.localizedCaseInsensitiveContains(searchText)
             }
         }
         switch sortOrder {
         case .nameAZ:
-            return filtered.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            return matches.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .nameZA:
-            return filtered.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedDescending }
+            return matches.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedDescending }
         case .bundleID:
-            return filtered.sorted { $0.bundleID.localizedCaseInsensitiveCompare($1.bundleID) == .orderedAscending }
+            return matches.sorted { $0.bundleID.localizedCaseInsensitiveCompare($1.bundleID) == .orderedAscending }
         }
     }
 
@@ -42,8 +43,6 @@ struct ContentView: View {
             Group {
                 if !loaded {
                     ProgressView("Loading apps")
-                } else if apps.isEmpty {
-                    emptyState
                 } else {
                     appList
                 }
@@ -61,7 +60,12 @@ struct ContentView: View {
                         Label("Sort", systemImage: "arrow.up.arrow.down")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showingDiagnostics = true
+                    } label: {
+                        Label("Diagnostics", systemImage: "stethoscope")
+                    }
                     Button {
                         reload()
                     } label: {
@@ -70,12 +74,15 @@ struct ContentView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if loaded && !apps.isEmpty {
+                if loaded && (!result.apps.isEmpty || !result.detectedApps.isEmpty) {
                     actionBar
                 }
             }
             .sheet(item: $shareItem) { item in
                 ShareSheet(items: [item.url])
+            }
+            .sheet(isPresented: $showingDiagnostics) {
+                DiagnosticsView(text: result.diagnosticsText)
             }
             .alert("Export failed", isPresented: Binding(
                 get: { exportError != nil },
@@ -93,34 +100,54 @@ struct ContentView: View {
 
     private var appList: some View {
         List {
-            Section {
-                ForEach(visibleApps) { app in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(app.name)
-                            .font(.body)
-                        Text(app.bundleID)
-                            .font(.caption)
+            if result.apps.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Full list blocked", systemImage: "lock.shield")
+                            .font(.headline)
+                        Text("iOS blocked the full installed app list for this build. That usually means the signer stripped the private entitlements this app ships with. Sign it with a tool that preserves entitlements, or check Diagnostics to see exactly where it stopped. Apps detected by URL scheme are listed below.")
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                        Button("Open Diagnostics") { showingDiagnostics = true }
+                            .buttonStyle(.borderedProminent)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 4)
                 }
-            } header: {
-                Text("\(visibleApps.count) of \(apps.count) apps")
+            } else {
+                Section {
+                    ForEach(filtered(result.apps)) { app in
+                        appRow(app)
+                    }
+                } header: {
+                    Text("\(filtered(result.apps).count) of \(result.apps.count) apps")
+                }
+            }
+
+            if !result.detectedApps.isEmpty {
+                Section {
+                    ForEach(filtered(result.detectedApps)) { app in
+                        appRow(app)
+                    }
+                } header: {
+                    Text("Detected via URL scheme | partial list | \(result.detectedApps.count) apps")
+                } footer: {
+                    Text("These well known apps answered their URL scheme. This is a partial list, not every installed app.")
+                }
             }
         }
         .searchable(text: $searchText, prompt: "Search name or bundle ID")
     }
 
-    private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No apps found", systemImage: "square.grid.2x2")
-        } description: {
-            Text("AppList Export reads the installed app list through a private system API that only works in sideloaded builds. If this build cannot reach it, or you are running in the Simulator, the list stays empty. Install the sideloaded build on a real iPhone or iPad and tap Refresh.")
-        } actions: {
-            Button("Refresh") { reload() }
-                .buttonStyle(.borderedProminent)
+    private func appRow(_ app: InstalledApp) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(app.name)
+                .font(.body)
+            Text(app.bundleID)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
         }
+        .padding(.vertical, 2)
     }
 
     private var actionBar: some View {
@@ -134,7 +161,7 @@ struct ContentView: View {
             .buttonStyle(.borderedProminent)
 
             Button {
-                UIPasteboard.general.string = InstalledApps.exportText(for: apps)
+                UIPasteboard.general.string = InstalledApps.exportText(for: result)
                 copied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copied = false }
             } label: {
@@ -149,17 +176,50 @@ struct ContentView: View {
     }
 
     private func reload() {
-        let result = InstalledApps.load()
-        apps = result
+        result = InstalledApps.load()
         loaded = true
     }
 
     private func export() {
         do {
-            let url = try InstalledApps.writeExportFile(for: apps)
+            let url = try InstalledApps.writeExportFile(for: result)
             shareItem = ShareItem(url: url)
         } catch {
             exportError = error.localizedDescription
+        }
+    }
+}
+
+struct DiagnosticsView: View {
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .navigationTitle("Diagnostics")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        UIPasteboard.general.string = text
+                        copied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copied = false }
+                    } label: {
+                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                }
+            }
         }
     }
 }

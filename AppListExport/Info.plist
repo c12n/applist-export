@@ -2,31 +2,152 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleExecutable</key>
-	<string>$(EXECUTABLE_NAME)</string>
-	<key>CFBundleInfoDictionaryVersion</key>
-	<string>6.0</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>AppList Export</string>
-	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>tg</string>
+		<string>sgnl</string>
+		<string>instagram</string>
+		<string>barcelona</string>
+		<string>fb</string>
+		<string>fb-messenger</string>
+		<string>twitter</string>
+		<string>snssdk1233</string>
+		<string>snapchat</string>
+		<string>reddit</string>
+		<string>discord</string>
+		<string>slack</string>
+		<string>pinterest</string>
+		<string>linkedin</string>
+		<string>tumblr</string>
+		<string>bluesky</string>
+		<string>mastodon</string>
+		<string>viber</string>
+		<string>line</string>
+		<string>weixin</string>
+		<string>spotify</string>
+		<string>youtube</string>
+		<string>soundcloud</string>
+		<string>twitch</string>
+		<string>nflx</string>
+		<string>disneyplus</string>
+		<string>aiv</string>
+		<string>hulu</string>
+		<string>vlc</string>
+		<string>infuse</string>
+		<string>plex</string>
+		<string>stremio</string>
+		<string>letterboxd</string>
+		<string>imdb</string>
+		<string>shazam</string>
+		<string>overcast</string>
+		<string>pocketcasts</string>
+		<string>audible</string>
+		<string>kindle</string>
+		<string>goodreads</string>
+		<string>wikipedia</string>
+		<string>googlegmail</string>
+		<string>google</string>
+		<string>googlechrome</string>
+		<string>comgooglemaps</string>
+		<string>googledrive</string>
+		<string>googlephotos</string>
+		<string>ms-outlook</string>
+		<string>msteams</string>
+		<string>ms-word</string>
+		<string>ms-excel</string>
+		<string>ms-powerpoint</string>
+		<string>onedrive</string>
+		<string>dropbox</string>
+		<string>notion</string>
+		<string>zoomus</string>
+		<string>firefox</string>
+		<string>brave</string>
+		<string>microsoft-edge</string>
+		<string>duckduckgo</string>
+		<string>chatgpt</string>
+		<string>claude</string>
+		<string>gemini</string>
+		<string>copilot</string>
+		<string>perplexity</string>
+		<string>onepassword</string>
+		<string>bitwarden</string>
+		<string>lastpass</string>
+		<string>protonmail</string>
+		<string>protonvpn</string>
+		<string>nordvpn</string>
+		<string>expressvpn</string>
+		<string>tailscale</string>
+		<string>wireguard</string>
+		<string>paypal</string>
+		<string>venmo</string>
+		<string>cashapp</string>
+		<string>alipay</string>
+		<string>wealthsimple</string>
+		<string>td</string>
+		<string>rbc</string>
+		<string>scotiabank</string>
+		<string>bmo</string>
+		<string>cibc</string>
+		<string>uber</string>
+		<string>ubereats</string>
+		<string>lyft</string>
+		<string>doordash</string>
+		<string>skipthedishes</string>
+		<string>instacart</string>
+		<string>airbnb</string>
+		<string>booking</string>
+		<string>amazon</string>
+		<string>ebay</string>
+		<string>walmart</string>
+		<string>target</string>
+		<string>bestbuy</string>
+		<string>kijiji</string>
+		<string>timhortons</string>
+		<string>starbucks</string>
+		<string>mcdonalds</string>
+		<string>steam</string>
+		<string>roblox</string>
+		<string>minecraft</string>
+		<string>pokemongo</string>
+		<string>candycrush</string>
+		<string>amongus</string>
+		<string>duolingo</string>
+		<string>strava</string>
+		<string>fitbit</string>
+		<string>myfitnesspal</string>
+		<string>headspace</string>
+		<string>calm</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string></string>
 	<key>UISupportedInterfaceOrientations</key>
@@ -42,9 +163,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UIFileSharingEnabled</key>
-	<true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 </dict>
 </plist>

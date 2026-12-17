@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-struct InstalledApp: Identifiable, Hashable {
+struct InstalledApp: Identifiable, Hashable, Codable {
     let name: String
     let bundleID: String
     var id: String { bundleID }
@@ -10,7 +10,24 @@ struct InstalledApp: Identifiable, Hashable {
 struct EnumerationResult {
     var apps: [InstalledApp] = []
     var detectedApps: [InstalledApp] = []
+    var probedApps: [InstalledApp] = []
+    var probedSystemApps: [InstalledApp] = []
+    var probeDatabaseSize = 0
+    var probeSeconds: Double = 0
+    var probeFromCache = false
     var diagnostics: [String] = []
+
+    /// Apps shown in the main section: the full private API list when it
+    /// works, otherwise bundle ID probe hits.
+    var mainApps: [InstalledApp] { apps.isEmpty ? probedApps : apps }
+    var sourceLabel: String {
+        apps.isEmpty
+            ? "Detected by bundle ID probe | may miss apps not in database"
+            : "Full list | private API"
+    }
+    var testFlightMatchCount: Int {
+        (mainApps + detectedApps).filter { TestFlightLinks.entry(for: $0.bundleID) != nil }.count
+    }
 
     var diagnosticsText: String {
         diagnostics.joined(separator: "\n")
@@ -205,33 +222,73 @@ enum InstalledApps {
 
     // MARK: - Export
 
-    static func exportText(for result: EnumerationResult, date: Date = Date()) -> String {
+    static func exportText(for result: EnumerationResult, includeSystem: Bool = false, date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         var lines: [String] = []
-        lines.append("AppList Export | \(result.apps.count) apps | \(formatter.string(from: date))")
+        lines.append("AppList Export | \(result.mainApps.count) apps | \(result.sourceLabel) | \(formatter.string(from: date))")
         lines.append("")
-        for app in result.apps {
+        for app in result.mainApps {
             lines.append("\(app.name) | \(app.bundleID)")
+            if let entry = TestFlightLinks.entry(for: app.bundleID), let url = entry.url {
+                lines.append("  TestFlight | \(url.absoluteString) | \(entry.statusLabel)")
+            }
         }
-        if !result.detectedApps.isEmpty {
+        let extraDetected = result.detectedApps.filter { app in
+            !result.mainApps.contains { $0.bundleID == app.bundleID }
+        }
+        if !extraDetected.isEmpty {
             lines.append("")
-            lines.append("Detected via URL scheme | partial list | \(result.detectedApps.count) apps")
+            lines.append("Detected via URL scheme | partial list | \(extraDetected.count) apps")
             lines.append("")
-            for app in result.detectedApps {
+            for app in extraDetected {
+                lines.append("\(app.name) | \(app.bundleID)")
+                if let entry = TestFlightLinks.entry(for: app.bundleID), let url = entry.url {
+                    lines.append("  TestFlight | \(url.absoluteString) | \(entry.statusLabel)")
+                }
+            }
+        }
+        if includeSystem && !result.probedSystemApps.isEmpty {
+            lines.append("")
+            lines.append("System apps | \(result.probedSystemApps.count) apps")
+            lines.append("")
+            for app in result.probedSystemApps {
                 lines.append("\(app.name) | \(app.bundleID)")
             }
         }
         return lines.joined(separator: "\n") + "\n"
     }
 
-    static func writeExportFile(for result: EnumerationResult) throws -> URL {
+    static func writeExportFile(for result: EnumerationResult, includeSystem: Bool = false) throws -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
         let fileName = "app-list-\(formatter.string(from: Date())).txt"
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let url = documents.appendingPathComponent(fileName)
-        try exportText(for: result).write(to: url, atomically: true, encoding: .utf8)
+        try exportText(for: result, includeSystem: includeSystem).write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    // MARK: - Probe result cache
+
+    private static let cacheKey = "probeCache.v1"
+
+    struct ProbeCache: Codable {
+        var userApps: [InstalledApp]
+        var systemApps: [InstalledApp]
+        var databaseSize: Int
+        var seconds: Double
+        var date: Date
+    }
+
+    static func saveProbeCache(_ cache: ProbeCache) {
+        if let data = try? JSONEncoder().encode(cache) {
+            UserDefaults.standard.set(data, forKey: cacheKey)
+        }
+    }
+
+    static func loadProbeCache() -> ProbeCache? {
+        guard let data = UserDefaults.standard.data(forKey: cacheKey) else { return nil }
+        return try? JSONDecoder().decode(ProbeCache.self, from: data)
     }
 }

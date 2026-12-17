@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import SafariServices
 
 enum SortOrder: String, CaseIterable, Identifiable {
     case nameAZ = "Name A-Z"
@@ -11,19 +12,26 @@ enum SortOrder: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @State private var result = EnumerationResult()
     @State private var loaded = false
+    @State private var probing = false
+    @State private var probeDone = 0
+    @State private var probeTotal = 0
     @State private var searchText = ""
     @State private var sortOrder: SortOrder = .nameAZ
     @State private var shareItem: ShareItem?
     @State private var copied = false
     @State private var exportError: String?
     @State private var showingDiagnostics = false
+    @State private var testFlightOnly = false
+    @State private var showSystemApps = false
+    @State private var safariURL: SafariURL?
 
     private func filtered(_ apps: [InstalledApp]) -> [InstalledApp] {
-        let matches: [InstalledApp]
-        if searchText.isEmpty {
-            matches = apps
-        } else {
-            matches = apps.filter {
+        var matches = apps
+        if testFlightOnly {
+            matches = matches.filter { TestFlightLinks.entry(for: $0.bundleID) != nil }
+        }
+        if !searchText.isEmpty {
+            matches = matches.filter {
                 $0.name.localizedCaseInsensitiveContains(searchText)
                     || $0.bundleID.localizedCaseInsensitiveContains(searchText)
             }
@@ -67,14 +75,15 @@ struct ContentView: View {
                         Label("Diagnostics", systemImage: "stethoscope")
                     }
                     Button {
-                        reload()
+                        reload(forceProbe: true)
                     } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
+                    .disabled(probing)
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if loaded && (!result.apps.isEmpty || !result.detectedApps.isEmpty) {
+                if loaded && (!result.mainApps.isEmpty || !result.detectedApps.isEmpty) {
                     actionBar
                 }
             }
@@ -83,6 +92,10 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showingDiagnostics) {
                 DiagnosticsView(text: result.diagnosticsText)
+            }
+            .sheet(item: $safariURL) { item in
+                SafariView(url: item.url)
+                    .ignoresSafeArea()
             }
             .alert("Export failed", isPresented: Binding(
                 get: { exportError != nil },
@@ -93,19 +106,56 @@ struct ContentView: View {
                 Text(exportError ?? "")
             }
             .task {
-                reload()
+                reload(forceProbe: false)
             }
         }
     }
 
     private var appList: some View {
         List {
-            if result.apps.isEmpty {
+            Section {
+                Toggle(isOn: $testFlightOnly) {
+                    Label("Has TestFlight link | \(result.testFlightMatchCount)", systemImage: "airplane")
+                }
+                if !result.probedSystemApps.isEmpty {
+                    Toggle(isOn: $showSystemApps) {
+                        Label("Show system apps | \(result.probedSystemApps.count)", systemImage: "gearshape")
+                    }
+                }
+            }
+
+            if probing {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Full list blocked", systemImage: "lock.shield")
+                        Label("Probing bundle ID database", systemImage: "magnifyingglass")
                             .font(.headline)
-                        Text("iOS blocked the full installed app list for this build. That usually means the signer stripped the private entitlements this app ships with. Sign it with a tool that preserves entitlements, or check Diagnostics to see exactly where it stopped. Apps detected by URL scheme are listed below.")
+                        ProgressView(value: Double(probeDone), total: Double(max(probeTotal, 1)))
+                        Text("\(probeDone) of \(probeTotal) candidates checked")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            if !result.mainApps.isEmpty {
+                Section {
+                    ForEach(filtered(result.mainApps)) { app in
+                        appRow(app)
+                    }
+                } header: {
+                    Text("\(result.sourceLabel) | \(filtered(result.mainApps).count) of \(result.mainApps.count) apps")
+                } footer: {
+                    if result.apps.isEmpty {
+                        Text("The full list is blocked because the signer stripped the private entitlements. These apps were found by probing a database of \(result.probeDatabaseSize) known bundle IDs, so obscure apps may be missing. Sign with Feather with entitlement preservation for the full list.")
+                    }
+                }
+            } else if !probing {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("No apps detected", systemImage: "lock.shield")
+                            .font(.headline)
+                        Text("Neither the full list nor the bundle ID probe found anything. Check Diagnostics to see exactly where it stopped.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Button("Open Diagnostics") { showingDiagnostics = true }
@@ -113,25 +163,28 @@ struct ContentView: View {
                     }
                     .padding(.vertical, 4)
                 }
-            } else {
+            }
+
+            let extraDetected = result.detectedApps.filter { app in
+                !result.mainApps.contains { $0.bundleID == app.bundleID }
+            }
+            if !extraDetected.isEmpty {
                 Section {
-                    ForEach(filtered(result.apps)) { app in
+                    ForEach(filtered(extraDetected)) { app in
                         appRow(app)
                     }
                 } header: {
-                    Text("\(filtered(result.apps).count) of \(result.apps.count) apps")
+                    Text("Detected via URL scheme | partial list | \(extraDetected.count) apps")
                 }
             }
 
-            if !result.detectedApps.isEmpty {
+            if showSystemApps && !result.probedSystemApps.isEmpty {
                 Section {
-                    ForEach(filtered(result.detectedApps)) { app in
+                    ForEach(filtered(result.probedSystemApps)) { app in
                         appRow(app)
                     }
                 } header: {
-                    Text("Detected via URL scheme | partial list | \(result.detectedApps.count) apps")
-                } footer: {
-                    Text("These well known apps answered their URL scheme. This is a partial list, not every installed app.")
+                    Text("System apps | \(result.probedSystemApps.count) apps")
                 }
             }
         }
@@ -139,15 +192,45 @@ struct ContentView: View {
     }
 
     private func appRow(_ app: InstalledApp) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(app.name)
-                .font(.body)
-            Text(app.bundleID)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name)
+                    .font(.body)
+                Text(app.bundleID)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                if let entry = TestFlightLinks.entry(for: app.bundleID) {
+                    Text("TestFlight | \(entry.statusLabel)")
+                        .font(.caption2)
+                        .foregroundStyle(entry.status == "Y" ? .green : .orange)
+                }
+            }
+            Spacer()
+            if let entry = TestFlightLinks.entry(for: app.bundleID), let url = entry.url {
+                Link(destination: url) {
+                    Label("TestFlight", systemImage: "airplane")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         }
         .padding(.vertical, 2)
+        .contextMenu {
+            Button {
+                if let url = TestFlightLinks.searchURL(appName: app.name) {
+                    safariURL = SafariURL(url: url)
+                }
+            } label: {
+                Label("Find TestFlight", systemImage: "magnifyingglass")
+            }
+            Button {
+                UIPasteboard.general.string = app.bundleID
+            } label: {
+                Label("Copy bundle ID", systemImage: "doc.on.doc")
+            }
+        }
     }
 
     private var actionBar: some View {
@@ -161,7 +244,7 @@ struct ContentView: View {
             .buttonStyle(.borderedProminent)
 
             Button {
-                UIPasteboard.general.string = InstalledApps.exportText(for: result)
+                UIPasteboard.general.string = InstalledApps.exportText(for: result, includeSystem: showSystemApps)
                 copied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copied = false }
             } label: {
@@ -175,14 +258,57 @@ struct ContentView: View {
         .background(.ultraThinMaterial)
     }
 
-    private func reload() {
+    private func reload(forceProbe: Bool) {
         result = InstalledApps.load()
         loaded = true
+        guard result.apps.isEmpty else {
+            appendProbeDiagnostics(probed: 0)
+            return
+        }
+        if !forceProbe, let cache = InstalledApps.loadProbeCache() {
+            applyProbe(userApps: cache.userApps, systemApps: cache.systemApps,
+                       databaseSize: cache.databaseSize, seconds: cache.seconds, fromCache: true)
+            return
+        }
+        probing = true
+        probeDone = 0
+        probeTotal = 0
+        BundleProbe.probe(progress: { done, total in
+            probeDone = done
+            probeTotal = total
+        }, completion: { outcome in
+            probing = false
+            let userApps = outcome.userApps.map { InstalledApp(name: $0.name, bundleID: $0.bundleID) }
+            let systemApps = outcome.systemApps.map { InstalledApp(name: $0.name, bundleID: $0.bundleID) }
+            InstalledApps.saveProbeCache(.init(userApps: userApps, systemApps: systemApps,
+                                               databaseSize: outcome.databaseSize,
+                                               seconds: outcome.seconds, date: Date()))
+            applyProbe(userApps: userApps, systemApps: systemApps,
+                       databaseSize: outcome.databaseSize, seconds: outcome.seconds, fromCache: false)
+        })
+    }
+
+    private func applyProbe(userApps: [InstalledApp], systemApps: [InstalledApp],
+                            databaseSize: Int, seconds: Double, fromCache: Bool) {
+        result.probedApps = userApps
+        result.probedSystemApps = systemApps
+        result.probeDatabaseSize = databaseSize
+        result.probeSeconds = seconds
+        result.probeFromCache = fromCache
+        appendProbeDiagnostics(probed: databaseSize)
+    }
+
+    private func appendProbeDiagnostics(probed: Int) {
+        var log = result.diagnostics
+        log.append("Bundle ID probe database | \(result.probeDatabaseSize) candidates")
+        log.append("Bundle ID probe | \(probed) probed | \(result.probedApps.count) user hits | \(result.probedSystemApps.count) system hits | \(String(format: "%.1f", result.probeSeconds)) seconds\(result.probeFromCache ? " | cached" : "")")
+        log.append("TestFlight map | \(TestFlightLinks.map.count) links | database date \(TestFlightLinks.databaseDate) | \(result.testFlightMatchCount) matched installed apps")
+        result.diagnostics = log
     }
 
     private func export() {
         do {
-            let url = try InstalledApps.writeExportFile(for: result)
+            let url = try InstalledApps.writeExportFile(for: result, includeSystem: showSystemApps)
             shareItem = ShareItem(url: url)
         } catch {
             exportError = error.localizedDescription
@@ -229,6 +355,11 @@ struct ShareItem: Identifiable {
     var id: String { url.path }
 }
 
+struct SafariURL: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+}
+
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
@@ -237,4 +368,14 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }

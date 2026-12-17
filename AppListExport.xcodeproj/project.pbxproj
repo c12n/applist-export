@@ -12,6 +12,10 @@
 		AA0000000000000000000003 /* InstalledApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* InstalledApps.swift */; };
 		AA0000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* Assets.xcassets */; };
 		AA0000000000000000000005 /* KnownApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* KnownApps.swift */; };
+		BB0000000000000000000006 /* BundleProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000018 /* BundleProbe.swift */; };
+		BB0000000000000000000007 /* TestFlightLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000019 /* TestFlightLinks.swift */; };
+		BB0000000000000000000008 /* bundle_ids.txt in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000020 /* bundle_ids.txt */; };
+		BB0000000000000000000009 /* testflight_map.txt in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000021 /* testflight_map.txt */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +27,10 @@
 		AA0000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* KnownApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnownApps.swift; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* AppListExport.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppListExport.entitlements; sourceTree = "<group>"; };
+		BB0000000000000000000018 /* BundleProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleProbe.swift; sourceTree = "<group>"; };
+		BB0000000000000000000019 /* TestFlightLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestFlightLinks.swift; sourceTree = "<group>"; };
+		BB0000000000000000000020 /* bundle_ids.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = bundle_ids.txt; sourceTree = "<group>"; };
+		BB0000000000000000000021 /* testflight_map.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = testflight_map.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +62,10 @@
 				AA0000000000000000000015 /* Info.plist */,
 				AA0000000000000000000016 /* KnownApps.swift */,
 				AA0000000000000000000017 /* AppListExport.entitlements */,
+				BB0000000000000000000018 /* BundleProbe.swift */,
+				BB0000000000000000000019 /* TestFlightLinks.swift */,
+				BB0000000000000000000020 /* bundle_ids.txt */,
+				BB0000000000000000000021 /* testflight_map.txt */,
 			);
 			path = AppListExport;
 			sourceTree = "<group>";
@@ -125,6 +137,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000004 /* Assets.xcassets in Resources */,
+				BB0000000000000000000008 /* bundle_ids.txt in Resources */,
+				BB0000000000000000000009 /* testflight_map.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +153,8 @@
 				AA0000000000000000000002 /* ContentView.swift in Sources */,
 				AA0000000000000000000003 /* InstalledApps.swift in Sources */,
 				AA0000000000000000000005 /* KnownApps.swift in Sources */,
+				BB0000000000000000000006 /* BundleProbe.swift in Sources */,
+				BB0000000000000000000007 /* TestFlightLinks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,7 +212,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_ENTITLEMENTS = AppListExport/AppListExport.entitlements;
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AppListExport/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -204,7 +220,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.c12n.applistexport;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBEDDED_CONTENT_CONTAINS_SWIFT = YES;
@@ -222,7 +238,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_ENTITLEMENTS = AppListExport/AppListExport.entitlements;
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AppListExport/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -230,7 +246,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.c12n.applistexport;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBEDDED_CONTENT_CONTAINS_SWIFT = YES;
